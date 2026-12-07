@@ -45,6 +45,10 @@ defineProps<{
         d="M12 5C9 3 5 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-2-1-6-1-9 1Zm0 0v15M6 8h3m-3 4h3m6-4h3m-3 4h3"
       />
     </g>
+    <g v-else-if="name === 'comments'">
+      <path d="M20 15a2 2 0 0 1-2 2H8l-4 3V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z" />
+      <path d="M8 9h8M8 13h5" />
+    </g>
     <g v-else-if="name === 'series'">
       <path d="M6 3h12v18H6zM9 7h6M9 11h6M9 15h3" />
     </g>
