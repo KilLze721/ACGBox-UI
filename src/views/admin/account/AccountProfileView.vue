@@ -26,6 +26,9 @@ import {
 } from '@/api/account'
 import { getToken, saveLogin } from '@/utils/auth'
 import type { LoginResult, UserAccount, UserAccountEmailPurpose } from '@/types/api'
+import { useBackdropClose } from '@/utils/useBackdropClose'
+
+const backdropClose = useBackdropClose(requestCloseFlow)
 
 type FlowMode = 'bind' | 'verify' | 'change' | 'unbind'
 const account = ref<UserAccount | null>(null)
@@ -836,7 +839,7 @@ async function submitEmail() {
       <span>ACGBOX · PERSONAL ACCOUNT</span><span>账号与安全设置</span>
     </footer>
     <Teleport to="body">
-      <div v-if="flow.mode && active" class="account-flow-layer" @click.self="requestCloseFlow">
+      <div v-if="flow.mode && active" class="account-flow-layer" v-on="backdropClose">
         <aside
           ref="drawer"
           class="account-drawer open"

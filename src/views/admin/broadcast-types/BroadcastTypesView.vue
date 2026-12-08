@@ -18,6 +18,9 @@ import AdminTableScroll from '@/components/admin/AdminTableScroll.vue'
 import { notifyCatalogChanged, useCatalogRefresh } from '@/utils/catalogChanges'
 import { parseSortOrder } from '@/utils/sortOrder'
 import type { NamedOption, SortableNamedOption } from '@/types/api'
+import { useBackdropClose } from '@/utils/useBackdropClose'
+
+const backdropClose = useBackdropClose(closeDrawer)
 
 type DrawerMode = 'create' | 'edit'
 
@@ -432,7 +435,7 @@ async function confirmDelete() {
     </section>
 
     <Teleport to="body">
-      <div v-if="drawerMode && tabActive" class="broadcast-drawer-layer" @click.self="closeDrawer">
+      <div v-if="drawerMode && tabActive" class="broadcast-drawer-layer" v-on="backdropClose">
         <aside
           class="broadcast-drawer"
           role="dialog"

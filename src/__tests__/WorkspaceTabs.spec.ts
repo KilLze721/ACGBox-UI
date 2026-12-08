@@ -463,6 +463,46 @@ describe('工作台页面标签', () => {
     wrapper.unmount()
   })
 
+  it('从详情文字拖到遮罩松手时保留抽屉，直接点击遮罩时关闭', async () => {
+    stubCatalogRequests(true)
+    await router.push('/admin/dashboard')
+    const wrapper = mount(App, { attachTo: document.body, global: { plugins: [router] } })
+    try {
+      await openAnimeList(wrapper)
+      await wrapper.get('.anime-table .work-title').trigger('click')
+      await flushPromises()
+
+      const backdrop = document.querySelector<HTMLElement>('.anime-crud-backdrop')!
+      const title = backdrop.querySelector('h2')!
+      const press = (target: Element, type: 'pointerdown' | 'pointerup') => {
+        target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0 }))
+      }
+      const clickBackdrop = () =>
+        backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+
+      // 浏览器可将跨元素手势的 click 派发给共同祖先，也就是遮罩本身。
+      press(title, 'pointerdown')
+      press(backdrop, 'pointerup')
+      clickBackdrop()
+      await flushPromises()
+      expect(backdrop.isConnected).toBe(true)
+
+      press(backdrop, 'pointerdown')
+      press(title, 'pointerup')
+      clickBackdrop()
+      await flushPromises()
+      expect(backdrop.isConnected).toBe(true)
+
+      press(backdrop, 'pointerdown')
+      press(backdrop, 'pointerup')
+      clickBackdrop()
+      await flushPromises()
+      expect(backdrop.isConnected).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('系列作品在新标签打开，返回原动画标签时仍能查看原详情', async () => {
     stubCatalogRequests(true, true)
     sessionStorage.setItem('acgbox-user', JSON.stringify({ id: 1, username: 'admin', role: 'ADMIN' }))

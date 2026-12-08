@@ -22,6 +22,9 @@ import SeriesWorks from '@/components/admin/SeriesWorks.vue'
 import { useLinkedContentNavigation } from '@/utils/linkedListPosition'
 import AnimeEditorForm from './AnimeEditorForm.vue'
 import type { AnimeDetail, AnimePageItem, SeriesWork } from '@/types/api'
+import { useBackdropClose } from '@/utils/useBackdropClose'
+
+const backdropClose = useBackdropClose(requestClose)
 
 const props = defineProps<{
   mode: 'detail' | 'edit'
@@ -197,7 +200,7 @@ function getSafeExternalUrl(value: string) {
 
 <template>
   <Teleport to="body">
-    <div v-show="visible" class="anime-crud-backdrop" @click.self="requestClose">
+    <div v-show="visible" class="anime-crud-backdrop" v-on="backdropClose">
       <aside
         class="anime-crud-drawer"
         role="dialog"

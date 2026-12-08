@@ -42,6 +42,9 @@ import type {
   SeriesSummary,
   SortDirection,
 } from '@/types/api'
+import { useBackdropClose } from '@/utils/useBackdropClose'
+
+const backdropClose = useBackdropClose(closeDrawer)
 
 type DrawerMode = 'create' | 'edit' | 'detail'
 const pageSizeOptions: NamedOption[] = pageSizeValues.map((value) => ({
@@ -682,7 +685,7 @@ function openRelatedBook(book: BookPageItem) {
     </section>
 
     <Teleport to="body">
-      <div v-if="drawerMode && tabActive" class="series-drawer-layer" @click.self="closeDrawer">
+      <div v-if="drawerMode && tabActive" class="series-drawer-layer" v-on="backdropClose">
         <aside
           class="series-drawer"
           role="dialog"

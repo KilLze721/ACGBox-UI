@@ -12,6 +12,9 @@ import AdminTableScroll from '@/components/admin/AdminTableScroll.vue'
 import ArchiveSelect from '@/components/admin/ArchiveSelect.vue'
 import type { NamedOption, PageResult, SortDirection } from '@/types/api'
 import { pageSizeValues, resolvePageSize } from '@/utils/preferences'
+import { useBackdropClose } from '@/utils/useBackdropClose'
+
+const backdropClose = useBackdropClose(closeDrawer)
 
 type DrawerMode = 'create' | 'edit'
 
@@ -556,7 +559,7 @@ async function confirmDelete() {
     </section>
 
     <Teleport to="body">
-      <div v-if="drawerMode && tabActive" class="tags-drawer-layer" @click.self="closeDrawer">
+      <div v-if="drawerMode && tabActive" class="tags-drawer-layer" v-on="backdropClose">
         <aside
           class="tags-drawer"
           role="dialog"

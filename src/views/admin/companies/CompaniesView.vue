@@ -43,6 +43,9 @@ import type {
   PageResult,
   SortDirection,
 } from '@/types/api'
+import { useBackdropClose } from '@/utils/useBackdropClose'
+
+const backdropClose = useBackdropClose(closeDrawer)
 
 type DrawerMode = 'create' | 'edit' | 'detail'
 const relatedBook = useRelatedBook()
@@ -760,7 +763,7 @@ async function confirmDelete() {
     </section>
 
     <Teleport to="body">
-      <div v-if="drawerMode && tabActive" class="companies-drawer-layer" @click.self="closeDrawer">
+      <div v-if="drawerMode && tabActive" class="companies-drawer-layer" v-on="backdropClose">
         <aside
           class="companies-drawer"
           role="dialog"

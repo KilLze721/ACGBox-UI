@@ -10,6 +10,9 @@ import { createRegion, deleteRegions, getRegionById, getRegions, updateRegion } 
 import AdminIcon from '@/components/admin/AdminIcon.vue'
 import AdminTableScroll from '@/components/admin/AdminTableScroll.vue'
 import type { NamedOption } from '@/types/api'
+import { useBackdropClose } from '@/utils/useBackdropClose'
+
+const backdropClose = useBackdropClose(closeDrawer)
 
 type DrawerMode = 'create' | 'edit'
 
@@ -403,7 +406,7 @@ async function confirmDelete() {
     </section>
 
     <Teleport to="body">
-      <div v-if="drawerMode && tabActive" class="regions-drawer-layer" @click.self="closeDrawer">
+      <div v-if="drawerMode && tabActive" class="regions-drawer-layer" v-on="backdropClose">
         <aside
           class="regions-drawer"
           role="dialog"

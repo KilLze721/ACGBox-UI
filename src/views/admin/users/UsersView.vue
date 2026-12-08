@@ -34,6 +34,9 @@ import type {
   UserAccountPageQuery,
   UserRole,
 } from '@/types/api'
+import { useBackdropClose } from '@/utils/useBackdropClose'
+
+const backdropClose = useBackdropClose(closeDrawer)
 
 type EditableField = 'username' | 'email' | 'role' | 'enabled'
 const roleNames: Record<UserRole, string> = { ADMIN: '管理员', EDITOR: '编辑', USER: '用户' }
@@ -822,7 +825,7 @@ async function submitAction() {
         v-if="drawerMode && tabActive"
         ref="drawerLayer"
         class="users-drawer-layer"
-        @click.self="closeDrawer"
+        v-on="backdropClose"
         @keydown.esc.stop="closeDrawer"
         @keydown.tab="trapFocus"
       >

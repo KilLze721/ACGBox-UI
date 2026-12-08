@@ -36,6 +36,9 @@ import { useRelatedAnime } from '@/utils/relatedAnime'
 import { pageSizeValues, resolvePageSize } from '@/utils/preferences'
 import { findLinkedPage, useLinkedContentNavigation, useLinkedListPosition } from '@/utils/linkedListPosition'
 import type { AnimePageItem, PageResult, Person, SortDirection } from '@/types/api'
+import { useBackdropClose } from '@/utils/useBackdropClose'
+
+const backdropClose = useBackdropClose(closeDrawer)
 
 type DrawerMode = 'create' | 'edit' | 'detail'
 const route = useRoute()
@@ -772,7 +775,7 @@ async function confirmDelete() {
       </p>
     </section>
     <Teleport to="body">
-      <div v-if="drawerVisible" class="persons-drawer-layer" @click.self="closeDrawer">
+      <div v-if="drawerVisible" class="persons-drawer-layer" v-on="backdropClose">
         <aside
           ref="drawer"
           class="persons-drawer"

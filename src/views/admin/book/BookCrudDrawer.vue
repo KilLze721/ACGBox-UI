@@ -22,6 +22,9 @@ import { useModalLayer } from '@/utils/useModalLayer'
 import { useLinkedContentNavigation, type LinkedContentPath } from '@/utils/linkedListPosition'
 import type { NamedOption, SeriesWork } from '@/types/api'
 import type { BookDetail } from '@/types/book'
+import { useBackdropClose } from '@/utils/useBackdropClose'
+
+const backdropClose = useBackdropClose(requestClose)
 
 const props = defineProps<{ mode: 'detail' | 'edit'; bookId: number }>()
 const emit = defineEmits<{
@@ -144,7 +147,7 @@ function safeUrl(value: string) {
 
 <template>
   <Teleport to="body">
-    <div v-show="visible" class="anime-crud-backdrop" @click.self="requestClose">
+    <div v-show="visible" class="anime-crud-backdrop" v-on="backdropClose">
       <aside
         ref="drawer"
         class="anime-crud-drawer"
