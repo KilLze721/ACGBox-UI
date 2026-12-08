@@ -318,6 +318,8 @@ describe('登录页面', () => {
     )
     resolveRequest(response())
     await flushPromises()
+    // 首次进入动画管理会加载懒加载路由，等待页面模块就绪后再确认跳转结果。
+    await vi.dynamicImportSettled()
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/admin/anime'))
     expect(router.currentRoute.value.query.keyword).toBe('测试动画')
   })
