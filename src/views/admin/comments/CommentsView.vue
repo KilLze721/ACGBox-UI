@@ -13,19 +13,30 @@ import ArchiveSelect from '@/components/admin/ArchiveSelect.vue'
 import { useModalLayer } from '@/utils/useModalLayer'
 
 const typeValues: CommentTargetType[] = ['ANIME', 'BOOK']
-const typeOptions = typeValues.map((value, index) => ({ id: index + 1, name: value === 'ANIME' ? '动画' : '书籍' }))
+const typeOptions = typeValues.map((value, index) => ({
+  id: index + 1,
+  name: value === 'ANIME' ? '动画' : '书籍',
+}))
 const visibilityOptions = [
   { id: 1, name: '可见' },
   { id: 2, name: '已隐藏' },
 ]
 
 // 默认只查可见评论，与后端默认值保持一致。
-const filters = reactive<{ targetType: CommentTargetType | ''; targetName: string; visibility: CommentVisibility }>({
+const filters = reactive<{
+  targetType: CommentTargetType | ''
+  targetName: string
+  visibility: CommentVisibility
+}>({
   targetType: '',
   targetName: '',
   visibility: 'VISIBLE',
 })
-const applied = ref<{ targetType?: CommentTargetType; targetName?: string; visibility: CommentVisibility }>({
+const applied = ref<{
+  targetType?: CommentTargetType
+  targetName?: string
+  visibility: CommentVisibility
+}>({
   visibility: 'VISIBLE',
 })
 const rows = ref<AdminCommentRow[]>([])
@@ -47,8 +58,9 @@ const pageNumbers = computed(() => {
   const last = totalPages.value
   const current = page.value
   const first = Math.max(1, Math.min(current - 2, last - 4))
-  return Array.from({ length: Math.min(5, Math.max(last, 0)) }, (_, index) => first + index)
-    .filter((number) => number >= 1 && number <= last)
+  return Array.from({ length: Math.min(5, Math.max(last, 0)) }, (_, index) => first + index).filter(
+    (number) => number >= 1 && number <= last
+  )
 })
 const typeFilterModel = computed({
   get: () => {
@@ -85,7 +97,9 @@ async function load(target = page.value) {
     // 处理完最后一页的最后一条后回到仍在范围的页码。
     if (result.totalPages > 0 && result.page > result.totalPages) void load(result.totalPages)
   } catch (error) {
-    if (!request.signal.aborted) loadError.value = error instanceof Error && error.message ? error.message : '评论读取失败，请稍后重试。'
+    if (!request.signal.aborted)
+      loadError.value =
+        error instanceof Error && error.message ? error.message : '评论读取失败，请稍后重试。'
   } finally {
     if (controller === request) loading.value = false
   }
@@ -151,7 +165,8 @@ async function confirmHide() {
     if (rows.value.length === 1 && page.value > 1) void load(page.value - 1)
     else void load(page.value)
   } catch (error) {
-    actionError.value = error instanceof Error && error.message ? error.message : '隐藏评论失败，请稍后重试。'
+    actionError.value =
+      error instanceof Error && error.message ? error.message : '隐藏评论失败，请稍后重试。'
   } finally {
     hiding.value = false
   }
@@ -170,19 +185,26 @@ onBeforeUnmount(() => {
       <div class="hero-copy management-hero-copy">
         <p class="eyebrow management-eyebrow">ACGBOX · COMMENT MODERATION</p>
         <h1 id="commentsPageTitle">评论管理 <span>COMMENT MODERATION</span></h1>
-        <p>处理公开站的违规评论。隐藏后公开详情页不再展示该评论，且无法恢复；仅管理员与编辑可访问。</p>
+        <p>
+          处理公开站的违规评论。隐藏后公开详情页不再展示该评论，且无法恢复；仅管理员与编辑可访问。
+        </p>
       </div>
     </section>
 
-    <section class="list-card management-list-card" aria-labelledby="commentsListTitle" :aria-busy="loading">
+    <section
+      class="list-card management-list-card"
+      aria-labelledby="commentsListTitle"
+      :aria-busy="loading"
+    >
       <header class="list-header management-list-header">
         <div>
           <h2 id="commentsListTitle">评论列表</h2>
           <p>默认只显示可见评论</p>
         </div>
         <div class="header-actions management-list-actions">
-          <span class="access-note">管理员与编辑</span>
-          <span class="list-meta management-list-meta">{{ loading ? '正在读取…' : `共 ${total} 条评论` }}</span>
+          <span class="list-meta management-list-meta">{{
+            loading ? '正在读取…' : `共 ${total} 条评论`
+          }}</span>
         </div>
       </header>
 
@@ -246,15 +268,22 @@ onBeforeUnmount(() => {
           <tbody>
             <tr v-for="row in rows" :key="row.id">
               <td>
-                <span class="comment-target">{{ row.targetType === 'ANIME' ? '动画' : '书籍' }}</span>&nbsp;<span class="comment-target-name">{{ targetLabel(row) }}</span>
+                <span class="comment-target">{{
+                  row.targetType === 'ANIME' ? '动画' : '书籍'
+                }}</span
+                >&nbsp;<span class="comment-target-name">{{ targetLabel(row) }}</span>
               </td>
               <td>
                 <div class="comment-author">
                   <strong>{{ row.username }}</strong>
-                  <span class="comment-author-nickname">{{ row.nickname?.trim() || '未设置昵称' }}</span>
+                  <span class="comment-author-nickname">{{
+                    row.nickname?.trim() || '未设置昵称'
+                  }}</span>
                 </div>
               </td>
-              <td class="comment-content"><p>{{ row.content }}</p></td>
+              <td class="comment-content">
+                <p>{{ row.content }}</p>
+              </td>
               <td class="comment-time">{{ timeText(row.createdAt) }}</td>
               <td>
                 <span class="comment-state" :class="{ hidden: row.visibility === 'HIDDEN' }">
@@ -287,18 +316,47 @@ onBeforeUnmount(() => {
         <span class="empty-illustration management-state-icon">
           <AdminIcon :name="loadError ? 'refresh' : loading ? 'clock' : 'search-full'" />
         </span>
-        <strong>{{ loading ? '正在读取评论…' : loadError ? '评论读取失败' : hasFilters ? '没有找到匹配评论' : '暂无可见评论' }}</strong>
-        <p>{{ loading ? '请稍候。' : loadError || (hasFilters ? '试试调整作品类型、作品名称或状态。' : '公开站还没有可见评论。') }}</p>
-        <button v-if="loadError" class="secondary-button" type="button" @click="load()">重新加载</button>
-        <button v-else-if="!loading && hasFilters" class="secondary-button" type="button" @click="resetFilters">
+        <strong>{{
+          loading
+            ? '正在读取评论…'
+            : loadError
+            ? '评论读取失败'
+            : hasFilters
+            ? '没有找到匹配评论'
+            : '暂无可见评论'
+        }}</strong>
+        <p>
+          {{
+            loading
+              ? '请稍候。'
+              : loadError ||
+                (hasFilters ? '试试调整作品类型、作品名称或状态。' : '公开站还没有可见评论。')
+          }}
+        </p>
+        <button v-if="loadError" class="secondary-button" type="button" @click="load()">
+          重新加载
+        </button>
+        <button
+          v-else-if="!loading && hasFilters"
+          class="secondary-button"
+          type="button"
+          @click="resetFilters"
+        >
           清除筛选
         </button>
       </div>
 
       <footer class="pagination management-pagination" :inert="loading">
-        <span class="page-summary">共 {{ total }} 条 · 当前 {{ firstResult }}–{{ lastResult }} 条</span>
+        <span class="page-summary"
+          >共 {{ total }} 条 · 当前 {{ firstResult }}–{{ lastResult }} 条</span
+        >
         <div class="page-controls management-page-controls">
-          <button type="button" aria-label="上一页" :disabled="loading || page <= 1" @click="changePage(page - 1)">
+          <button
+            type="button"
+            aria-label="上一页"
+            :disabled="loading || page <= 1"
+            @click="changePage(page - 1)"
+          >
             <AdminIcon name="left" />
           </button>
           <button
@@ -313,7 +371,12 @@ onBeforeUnmount(() => {
           >
             {{ number }}
           </button>
-          <button type="button" aria-label="下一页" :disabled="loading || page >= totalPages" @click="changePage(page + 1)">
+          <button
+            type="button"
+            aria-label="下一页"
+            :disabled="loading || page >= totalPages"
+            @click="changePage(page + 1)"
+          >
             <AdminIcon name="right" />
           </button>
           <label class="page-note" for="commentsJumpPage">跳至</label>
@@ -351,12 +414,18 @@ onBeforeUnmount(() => {
           <h2 id="commentActionTitle">确认隐藏这条评论？</h2>
           <p>隐藏后公开详情页不再展示该评论，作者无法自行恢复。请确认内容确属违规。</p>
           <div class="comment-preview">
-            <strong>{{ actionTarget.username }} · {{ actionTarget.targetType === 'ANIME' ? '动画' : '书籍' }} {{ targetLabel(actionTarget) }}</strong>
+            <strong
+              >{{ actionTarget.username }} ·
+              {{ actionTarget.targetType === 'ANIME' ? '动画' : '书籍' }}
+              {{ targetLabel(actionTarget) }}</strong
+            >
             <p>{{ actionTarget.content }}</p>
           </div>
           <p v-if="actionError" class="dialog-alert show" role="alert">{{ actionError }}</p>
           <div class="dialog-actions">
-            <button class="secondary-button" type="button" :disabled="hiding" @click="closeAction">取消</button>
+            <button class="secondary-button" type="button" :disabled="hiding" @click="closeAction">
+              取消
+            </button>
             <button class="danger-button" type="button" :disabled="hiding" @click="confirmHide">
               {{ hiding ? '正在隐藏…' : '确认隐藏' }}
             </button>

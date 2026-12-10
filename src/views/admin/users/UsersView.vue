@@ -571,19 +571,22 @@ async function submitAction() {
       <article class="stat-card management-stat">
         <span class="stat-icon management-stat-icon"><AdminIcon name="user" /></span
         ><span class="stat-copy management-stat-copy"
-          ><span class="management-stat-label">账号总数</span><strong class="management-stat-value">{{ stats?.total ?? '—' }}</strong></span
+          ><span class="management-stat-label">账号总数</span
+          ><strong class="management-stat-value">{{ stats?.total ?? '—' }}</strong></span
         >
       </article>
       <article class="stat-card management-stat">
         <span class="stat-icon management-stat-icon"><AdminIcon name="check" /></span
         ><span class="stat-copy management-stat-copy"
-          ><span class="management-stat-label">已启用</span><strong class="management-stat-value">{{ stats?.enabled ?? '—' }}</strong></span
+          ><span class="management-stat-label">已启用</span
+          ><strong class="management-stat-value">{{ stats?.enabled ?? '—' }}</strong></span
         >
       </article>
       <article class="stat-card management-stat">
         <span class="stat-icon management-stat-icon"><AdminIcon name="user" /></span
         ><span class="stat-copy management-stat-copy"
-          ><span class="management-stat-label">已停用</span><strong class="management-stat-value">{{ stats?.disabled ?? '—' }}</strong></span
+          ><span class="management-stat-label">已停用</span
+          ><strong class="management-stat-value">{{ stats?.disabled ?? '—' }}</strong></span
         >
       </article>
     </section>
@@ -591,7 +594,11 @@ async function submitAction() {
       {{ statsError }} <button type="button" @click="loadStats">重新加载概况</button>
     </p>
 
-    <section class="list-card management-list-card" aria-labelledby="usersListTitle" :aria-busy="loading">
+    <section
+      class="list-card management-list-card"
+      aria-labelledby="usersListTitle"
+      :aria-busy="loading"
+    >
       <header class="list-header management-list-header">
         <div>
           <h2 id="usersListTitle">账号目录</h2>
@@ -599,10 +606,16 @@ async function submitAction() {
         </div>
         <div class="header-actions management-list-actions">
           <span class="access-note">仅管理员</span
-          ><span class="list-meta management-list-meta">{{ loading ? '正在读取…' : `共 ${page.total} 个账号` }}</span>
+          ><span class="list-meta management-list-meta">{{
+            loading ? '正在读取…' : `共 ${page.total} 个账号`
+          }}</span>
         </div>
       </header>
-      <form class="filter-row management-filter management-filter-fields" @submit.prevent="runSearch" @reset.prevent="resetFilters">
+      <form
+        class="filter-row management-filter management-filter-fields"
+        @submit.prevent="runSearch"
+        @reset.prevent="resetFilters"
+      >
         <div class="field management-filter-field">
           <label for="filterUsername">用户名</label
           ><input
@@ -627,7 +640,8 @@ async function submitAction() {
         </div>
         <div class="field management-filter-field">
           <label for="filterRole">账号角色</label
-          ><ArchiveSelect class="management-filter-select"
+          ><ArchiveSelect
+            class="management-filter-select"
             id="filterRole"
             v-model="filterRoleModel"
             :options="roleOptions"
@@ -637,7 +651,8 @@ async function submitAction() {
         </div>
         <div class="field management-filter-field">
           <label for="filterEnabled">启用状态</label
-          ><ArchiveSelect class="management-filter-select"
+          ><ArchiveSelect
+            class="management-filter-select"
             id="filterEnabled"
             v-model="filterEnabledModel"
             :options="enabledOptions"
@@ -766,7 +781,8 @@ async function submitAction() {
         >
         <div class="page-controls management-page-controls">
           <span class="page-note">每页</span
-          ><ArchiveSelect class="management-page-size"
+          ><ArchiveSelect
+            class="management-page-size"
             id="usersPageSize"
             v-model="pageSizeModel"
             :options="pageSizeOptions"
