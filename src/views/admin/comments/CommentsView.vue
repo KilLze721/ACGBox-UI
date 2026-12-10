@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 管理员评论管理页面：按作品类型、作品 ID 与状态筛选公开评论，
+ * 管理员评论管理页面：按作品类型、作品名称与状态筛选公开评论，
  * 确认后隐藏违规评论。仅管理员可见，权限最终以服务端校验为准。
  */
 import '@/assets/css/adminManagementCards.css'
@@ -20,12 +20,12 @@ const visibilityOptions = [
 ]
 
 // 默认只查可见评论，与后端默认值保持一致。
-const filters = reactive<{ targetType: CommentTargetType | ''; targetId: string; visibility: CommentVisibility }>({
+const filters = reactive<{ targetType: CommentTargetType | ''; targetName: string; visibility: CommentVisibility }>({
   targetType: '',
-  targetId: '',
+  targetName: '',
   visibility: 'VISIBLE',
 })
-const applied = ref<{ targetType?: CommentTargetType; targetId?: number; visibility: CommentVisibility }>({
+const applied = ref<{ targetType?: CommentTargetType; targetName?: string; visibility: CommentVisibility }>({
   visibility: 'VISIBLE',
 })
 const rows = ref<AdminCommentRow[]>([])
@@ -34,14 +34,13 @@ const total = ref(0)
 const totalPages = ref(0)
 const loading = ref(true)
 const loadError = ref('')
-const filterError = ref('')
 const jumpPage = ref('1')
 const actionTarget = ref<AdminCommentRow | null>(null)
 const hiding = ref(false)
 const actionError = ref('')
 let controller: AbortController | undefined
 
-const hasFilters = computed(() => Boolean(applied.value.targetType || applied.value.targetId))
+const hasFilters = computed(() => Boolean(applied.value.targetType || applied.value.targetName))
 const firstResult = computed(() => (total.value ? (page.value - 1) * 20 + 1 : 0))
 const lastResult = computed(() => Math.min(page.value * 20, total.value))
 const pageNumbers = computed(() => {
@@ -93,15 +92,10 @@ async function load(target = page.value) {
 }
 
 function applyFilters() {
-  filterError.value = ''
-  const text = filters.targetId.trim()
-  if (text && (!/^\d+$/.test(text) || Number(text) < 1)) {
-    filterError.value = '请输入正整数的作品 ID。'
-    return
-  }
+  const text = filters.targetName.trim()
   applied.value = {
     targetType: filters.targetType || undefined,
-    targetId: text ? Number(text) : undefined,
+    targetName: text || undefined,
     visibility: filters.visibility,
   }
   void load(1)
@@ -109,9 +103,8 @@ function applyFilters() {
 
 function resetFilters() {
   filters.targetType = ''
-  filters.targetId = ''
+  filters.targetName = ''
   filters.visibility = 'VISIBLE'
-  filterError.value = ''
   applied.value = { visibility: 'VISIBLE' }
   void load(1)
 }
@@ -127,8 +120,9 @@ function changePage(next: number | string) {
   void load(target)
 }
 
-function displayName(row: AdminCommentRow) {
-  return row.nickname?.trim() || row.username
+// 作品记录被删除时名称为空，列表与确认弹窗统一显示占位文案。
+function targetLabel(row: AdminCommentRow) {
+  return row.targetName?.trim() || '作品已删除'
 }
 
 function timeText(value: string) {
@@ -208,16 +202,15 @@ onBeforeUnmount(() => {
             label="作品类型"
           />
         </div>
-        <div class="field management-filter-field" :class="{ invalid: !!filterError }">
-          <label for="filterCommentTarget">作品 ID</label>
+        <div class="field management-filter-field">
+          <label for="filterCommentTarget">作品名称</label>
           <input
             id="filterCommentTarget"
-            v-model="filters.targetId"
+            v-model="filters.targetName"
             type="text"
-            inputmode="numeric"
-            placeholder="输入作品整数 ID"
+            placeholder="输入作品名称"
             autocomplete="off"
-            aria-label="作品 ID"
+            aria-label="作品名称"
           />
         </div>
         <div class="field management-filter-field">
@@ -236,7 +229,6 @@ onBeforeUnmount(() => {
           <button type="submit" :disabled="loading"><AdminIcon name="filter" />筛选</button>
           <button type="reset" :disabled="loading"><AdminIcon name="reset" />重置</button>
         </div>
-        <p v-if="filterError" class="field-error management-filter-note" role="alert">{{ filterError }}</p>
       </form>
 
       <AdminTableScroll v-if="rows.length">
@@ -254,13 +246,12 @@ onBeforeUnmount(() => {
           <tbody>
             <tr v-for="row in rows" :key="row.id">
               <td>
-                <span class="comment-target">{{ row.targetType === 'ANIME' ? '动画' : '书籍' }}</span>
-                <span class="comment-target-id">#{{ row.targetId }}</span>
+                <span class="comment-target">{{ row.targetType === 'ANIME' ? '动画' : '书籍' }}</span>&nbsp;<span class="comment-target-name">{{ targetLabel(row) }}</span>
               </td>
               <td>
                 <div class="comment-author">
-                  <strong>{{ displayName(row) }}</strong>
-                  <span class="comment-author-id">ID {{ row.authorId }}</span>
+                  <strong>{{ row.username }}</strong>
+                  <span class="comment-author-nickname">{{ row.nickname?.trim() || '未设置昵称' }}</span>
                 </div>
               </td>
               <td class="comment-content"><p>{{ row.content }}</p></td>
@@ -297,7 +288,7 @@ onBeforeUnmount(() => {
           <AdminIcon :name="loadError ? 'refresh' : loading ? 'clock' : 'search-full'" />
         </span>
         <strong>{{ loading ? '正在读取评论…' : loadError ? '评论读取失败' : hasFilters ? '没有找到匹配评论' : '暂无可见评论' }}</strong>
-        <p>{{ loading ? '请稍候。' : loadError || (hasFilters ? '试试调整作品类型、作品 ID 或状态。' : '公开站还没有可见评论。') }}</p>
+        <p>{{ loading ? '请稍候。' : loadError || (hasFilters ? '试试调整作品类型、作品名称或状态。' : '公开站还没有可见评论。') }}</p>
         <button v-if="loadError" class="secondary-button" type="button" @click="load()">重新加载</button>
         <button v-else-if="!loading && hasFilters" class="secondary-button" type="button" @click="resetFilters">
           清除筛选
@@ -360,7 +351,7 @@ onBeforeUnmount(() => {
           <h2 id="commentActionTitle">确认隐藏这条评论？</h2>
           <p>隐藏后公开详情页不再展示该评论，作者无法自行恢复。请确认内容确属违规。</p>
           <div class="comment-preview">
-            <strong>{{ displayName(actionTarget) }} · {{ actionTarget.targetType === 'ANIME' ? '动画' : '书籍' }} #{{ actionTarget.targetId }}</strong>
+            <strong>{{ actionTarget.username }} · {{ actionTarget.targetType === 'ANIME' ? '动画' : '书籍' }} {{ targetLabel(actionTarget) }}</strong>
             <p>{{ actionTarget.content }}</p>
           </div>
           <p v-if="actionError" class="dialog-alert show" role="alert">{{ actionError }}</p>
@@ -387,11 +378,6 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--line);
 }
 
-.filter-row .management-filter-note {
-  grid-column: 1 / -1;
-  margin-left: 0;
-}
-
 .comments-action-layer {
   position: fixed;
   inset: 0;
@@ -414,11 +400,10 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.comment-target-id {
-  margin-left: 6px;
-  color: var(--ink-faint);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
+.comment-target-name {
+  color: var(--ink-soft);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .comment-author strong {
@@ -427,12 +412,12 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
-.comment-author-id {
+.comment-author-nickname {
   display: block;
   margin-top: 2px;
   color: var(--ink-faint);
-  font-size: 9px;
-  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  overflow-wrap: anywhere;
 }
 
 .comment-content {
