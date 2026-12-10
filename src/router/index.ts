@@ -133,7 +133,7 @@ const router = createRouter({
           },
         },
         {
-          // 评论管理只对管理员开放，菜单项由路由元信息生成。
+          // 评论管理属于工作台的日常处理入口，只对管理员开放，菜单项由路由元信息生成。
           path: 'comments',
           name: 'admin-comments',
           component: () => import('@/views/admin/comments/CommentsView.vue'),
@@ -141,8 +141,8 @@ const router = createRouter({
             title: '评论管理',
             menuName: '评论管理',
             icon: 'comments',
-            order: 28,
-            section: '内容管理',
+            order: 20,
+            section: '工作台',
             showInMenu: true,
             roles: ['ADMIN'],
           },
