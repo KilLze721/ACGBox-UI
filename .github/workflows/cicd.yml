@@ -58,21 +58,60 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
-          trap 'rm -f ~/.ssh/deploy_key' EXIT
           port=${DEPLOY_PORT:-22}
           remote="$DEPLOY_USER@$DEPLOY_HOST"
           dest="/var/lib/acgbox-deploy/incoming/frontend/$GITHUB_SHA"
-          opts=(-i ~/.ssh/deploy_key -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
+          # 服务器会限制短时间内的多次 SSH 新连接：整个任务复用一条主连接，握手失败时退避重试。
+          control_dir=$(mktemp -d)
+          control_path="$control_dir/deploy"
+          ssh_opts=(-i ~/.ssh/deploy_key -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ConnectionAttempts=2 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ControlMaster=auto -o "ControlPath=$control_path" -o ControlPersist=10m)
+          rsync_ssh="ssh -i $HOME/.ssh/deploy_key -p $port -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ConnectionAttempts=2 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ControlMaster=auto -o ControlPath=$control_path -o ControlPersist=10m"
+          cleanup() {
+            ssh -i ~/.ssh/deploy_key -p "$port" -o BatchMode=yes -o ControlPath="$control_path" -O exit "$remote" >/dev/null 2>&1 || true
+            rm -rf "$control_dir"
+            rm -f ~/.ssh/deploy_key
+          }
+          trap cleanup EXIT
+          # 失败后按次数递增等待，避开服务器的连接限流窗口。
+          retry() {
+            local attempts=$1 delay=$2 status=0
+            shift 2
+            for ((attempt = 1; attempt <= attempts; attempt++)); do
+              status=0
+              "$@" || status=$?
+              if (( status == 0 )); then return 0; fi
+              if (( attempt == attempts )); then return "$status"; fi
+              echo "第 ${attempt} 次执行失败（${status}），$((delay * attempt)) 秒后重试。"
+              sleep $((delay * attempt))
+            done
+          }
           echo '阶段 2/4：验证 SSH 连接并创建上传目录。'
-          timeout 30s ssh "${opts[@]}" "$remote" "mkdir -p '$dest'"
+          retry 3 10 timeout 60s ssh "${ssh_opts[@]}" "$remote" "mkdir -p '$dest'"
           echo '确认部署账号可读取现有首页，供静态资源复用。'
-          timeout 30s ssh "${opts[@]}" "$remote" 'test -r /www/wwwroot/acgbox/index.html'
+          retry 3 10 timeout 30s ssh "${ssh_opts[@]}" "$remote" 'test -r /www/wwwroot/acgbox/index.html'
           echo '阶段 3/4：复用现有静态资源并上传变化内容，保留中断进度，最长等待 10 分钟。'
-          timeout 600s rsync -az --checksum --no-whole-file \
-            --copy-dest=/www/wwwroot/acgbox --partial-dir=.rsync-partial \
-            --info=progress2,stats2 --timeout=60 \
-            -e "ssh -i $HOME/.ssh/deploy_key -p $port -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=15 -o ServerAliveCountMax=3" \
-            dist/ "$remote:$dest/"
+          deadline=$((SECONDS + 540))
+          uploaded=0
+          for attempt in 1 2 3; do
+            remaining=$((deadline - SECONDS))
+            if (( remaining <= 0 )); then break; fi
+            if timeout "${remaining}s" rsync -az --checksum --no-whole-file \
+              --copy-dest=/www/wwwroot/acgbox --partial-dir=.rsync-partial \
+              --info=progress2,stats2 --timeout=60 \
+              -e "$rsync_ssh" \
+              dist/ "$remote:$dest/"; then
+              uploaded=1
+              break
+            fi
+            if (( attempt < 3 )); then
+              echo "第 ${attempt} 次上传中断，保留已传分片，15 秒后续传。"
+              sleep 15
+            fi
+          done
+          if (( uploaded != 1 )); then
+            echo '静态资源上传失败。'
+            exit 1
+          fi
           echo '阶段 4/4：执行服务器发布和页面探测。'
-          ssh "${opts[@]}" "$remote" "sudo -n /usr/local/sbin/acgbox-deploy frontend '$GITHUB_SHA'"
+          retry 3 10 ssh "${ssh_opts[@]}" "$remote" "sudo -n /usr/local/sbin/acgbox-deploy frontend '$GITHUB_SHA'"
           echo '前端发布命令已成功完成。'
