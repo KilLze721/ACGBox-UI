@@ -27,10 +27,15 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  // 管理端使用独立开发端口，避开当前 Windows 的保留端口段；5173 已被系统排除。
   server: {
+    port: 14176,
+    strictPort: true,
     proxy: apiProxy,
   },
   preview: {
+    port: 14177,
+    strictPort: true,
     proxy: apiProxy,
   },
 })
