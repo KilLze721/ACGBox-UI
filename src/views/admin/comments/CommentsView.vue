@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * 管理员评论管理页面：按作品类型、作品名称与状态筛选公开评论，
- * 确认后隐藏违规评论。仅管理员可见，权限最终以服务端校验为准。
+ * 管理员与编辑的评论管理页面：按作品类型、作品名称与状态筛选公开评论，
+ * 确认后隐藏违规评论。权限最终以服务端校验为准。
  */
 import '@/assets/css/adminManagementCards.css'
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
@@ -170,7 +170,7 @@ onBeforeUnmount(() => {
       <div class="hero-copy management-hero-copy">
         <p class="eyebrow management-eyebrow">ACGBOX · COMMENT MODERATION</p>
         <h1 id="commentsPageTitle">评论管理 <span>COMMENT MODERATION</span></h1>
-        <p>处理公开站的违规评论。隐藏后公开详情页不再展示该评论，且无法恢复；仅管理员可访问。</p>
+        <p>处理公开站的违规评论。隐藏后公开详情页不再展示该评论，且无法恢复；仅管理员与编辑可访问。</p>
       </div>
     </section>
 
@@ -181,7 +181,7 @@ onBeforeUnmount(() => {
           <p>默认只显示可见评论</p>
         </div>
         <div class="header-actions management-list-actions">
-          <span class="access-note">仅管理员</span>
+          <span class="access-note">管理员与编辑</span>
           <span class="list-meta management-list-meta">{{ loading ? '正在读取…' : `共 ${total} 条评论` }}</span>
         </div>
       </header>
