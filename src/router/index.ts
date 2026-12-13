@@ -133,6 +133,16 @@ const router = createRouter({
           },
         },
         {
+          // 搜索索引沿用内容管理的角色守卫与侧栏入口。
+          path: 'search-index',
+          name: 'admin-search-index',
+          component: () => import('@/views/admin/search-index/SearchIndexView.vue'),
+          meta: {
+            title: '搜索索引', menuName: '搜索索引', icon: 'search-full',
+            order: 55.5, section: '内容管理', showInMenu: true, roles: ['ADMIN', 'EDITOR'],
+          },
+        },
+        {
           // 评论管理属于工作台的日常处理入口，对管理员与编辑开放，菜单项由路由元信息生成。
           path: 'comments',
           name: 'admin-comments',

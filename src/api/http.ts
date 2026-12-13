@@ -71,7 +71,8 @@ export async function get<T>(path: string, query: object = {}, signal?: AbortSig
   return parseResult<T>(response, token)
 }
 
-export async function post<T>(path: string, body: object, signal?: AbortSignal): Promise<T> {
+/** 无参数的操作省略请求体，其他调用继续按 JSON 提交。 */
+export async function post<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
   const loginRequest = path.startsWith('/admin/login/')
   const token = loginRequest ? null : getToken()
   const response = await fetch(`${apiBaseUrl}${path}`, {
@@ -79,7 +80,7 @@ export async function post<T>(path: string, body: object, signal?: AbortSignal):
     signal,
     headers: {
       ...getHeaders(token),
-      'Content-Type': 'application/json',
+      ...(body && { 'Content-Type': 'application/json' }),
     },
     body: JSON.stringify(body),
   })
