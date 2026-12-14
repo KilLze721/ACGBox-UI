@@ -9,6 +9,7 @@ import {
   shallowRef,
 } from 'vue'
 import AdminIcon from '@/components/admin/AdminIcon.vue'
+import { useModalLayer } from '@/utils/useModalLayer'
 import { getRebuildStatus, rebuildSearchIndex, type SearchIndexTask } from '@/api/searchIndex'
 import '@/assets/css/adminManagementCards.css'
 
@@ -50,9 +51,16 @@ async function update(start = false) {
   }
 }
 
+// 确认层复用管理端的焦点管理与滚动锁，仅明确确认后发起重建。
+const confirming = ref(false)
+function dismiss() {
+  confirming.value = false
+}
+const dialog = useModalLayer(confirming, dismiss)
 function confirmStart() {
-  if (canStart.value && window.confirm('确认重建全部已公开动画与书籍的搜索索引？'))
-    void update(true)
+  if (!confirming.value || !canStart.value) return
+  dismiss()
+  void update(true)
 }
 
 // 工作台缓存页面，返回标签时重新读取服务端状态，并丢弃上次离页后的响应。
@@ -63,6 +71,7 @@ function enter() {
   void update()
 }
 function leave() {
+  dismiss()
   active = false
   clearTimeout(timer)
   request.value?.abort()
@@ -81,7 +90,13 @@ onBeforeUnmount(leave)
         <h1>搜索索引</h1>
         <p>索引范围包含所有已公开的动画与书籍。</p>
       </div>
-      <button type="button" class="primary-button" :disabled="!canStart" @click="confirmStart">
+      <button
+        type="button"
+        class="primary-button"
+        aria-haspopup="dialog"
+        :disabled="!canStart"
+        @click="confirming = true"
+      >
         <AdminIcon name="refresh" />{{ submitting ? '正在提交…' : '重建搜索索引' }}
       </button>
     </header>
@@ -126,10 +141,104 @@ onBeforeUnmount(leave)
         </dl>
       </template>
     </section>
+    <Teleport to="body">
+      <div v-if="confirming" class="index-confirm-layer" @pointerdown.self="dismiss">
+        <section
+          ref="dialog"
+          class="index-confirm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="index-confirm-title"
+          aria-describedby="index-confirm-description"
+          tabindex="-1"
+        >
+          <span class="index-confirm-icon"><AdminIcon name="refresh" /></span>
+          <h2 id="index-confirm-title">重建搜索索引？</h2>
+          <p id="index-confirm-description">
+            将重新索引全部已公开的动画和书籍。任务在后台运行，可随时返回此页查看进度。
+          </p>
+          <footer>
+            <button type="button" class="secondary-button" @click="dismiss">取消</button>
+            <button type="button" class="primary-button" @click="confirmStart">确认重建</button>
+          </footer>
+        </section>
+      </div>
+    </Teleport>
   </main>
 </template>
 
 <style scoped>
+/* 居中的确认卡片采用工作台主题色，窄屏保留屏幕边距和可滚动内容。 */
+.index-confirm-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(20 19 33 / 48%);
+}
+.index-confirm {
+  width: min(100%, 420px);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface-solid);
+  color: var(--ink);
+  box-shadow: 0 16px 64px rgb(20 19 33 / 20%);
+}
+.index-confirm-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+.index-confirm-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.index-confirm h2 {
+  margin: 16px 0 8px;
+  font-size: 1.35rem;
+}
+.index-confirm p {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.75;
+}
+.index-confirm footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.index-confirm button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--surface-muted);
+  cursor: pointer;
+}
+.index-confirm .primary-button {
+  background: var(--accent);
+  color: white;
+}
+.index-confirm button:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 3px;
+}
 /* 限制单任务页面的阅读宽度，把状态、错误原因与统计分成三个层次。 */
 .index-page {
   max-width: 1040px;
