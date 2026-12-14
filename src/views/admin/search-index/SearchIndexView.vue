@@ -75,26 +75,31 @@ onBeforeUnmount(leave)
 </script>
 
 <template>
-  <main class="management-cards">
+  <main class="management-cards index-page">
     <header class="management-hero">
       <div class="management-hero-copy">
         <h1>搜索索引</h1>
-        <p>重建所有已公开动画与书籍的搜索索引。</p>
+        <p>索引范围包含所有已公开的动画与书籍。</p>
       </div>
       <button type="button" class="primary-button" :disabled="!canStart" @click="confirmStart">
         <AdminIcon name="refresh" />{{ submitting ? '正在提交…' : '重建搜索索引' }}
       </button>
     </header>
     <section class="card index-status">
-      <h2>重建进度</h2>
+      <div class="status-heading">
+        <h2>重建进度</h2>
+        <span v-if="task" class="status-label" :data-state="task.status" role="status">
+          {{ error ? '上次读取：' : '' }}{{ labels[task.status] }}
+        </span>
+      </div>
       <div v-if="error" role="alert">
         <p>{{ error }}</p>
         <button type="button" class="secondary-button" @click="update()">重新查询状态</button>
       </div>
       <p v-else-if="!task" role="status">正在读取任务状态…</p>
       <template v-if="task">
-        <p role="status">
-          {{ error ? '上次读取：' : '' }}{{ labels[task.status] }} · {{ task.stage }}
+        <p v-if="task.stage && task.stage !== labels[task.status]" role="status">
+          {{ task.stage }}
         </p>
         <p v-if="task.status === 'FAILED' && task.errorMessage" role="alert">
           {{ task.errorMessage }}
@@ -107,15 +112,15 @@ onBeforeUnmount(leave)
         />
         <dl>
           <div>
-            <dt>已处理 / 公开作品总数</dt>
+            <dt><AdminIcon name="search-full" />已处理 / 公开作品总数</dt>
             <dd>{{ task.processed }} / {{ task.total }}</dd>
           </div>
           <div>
-            <dt>已写入动画</dt>
+            <dt><AdminIcon name="anime" />已写入动画</dt>
             <dd>{{ task.animeCount }}</dd>
           </div>
           <div>
-            <dt>已写入书籍</dt>
+            <dt><AdminIcon name="book" />已写入书籍</dt>
             <dd>{{ task.bookCount }}</dd>
           </div>
         </dl>
@@ -125,11 +130,73 @@ onBeforeUnmount(leave)
 </template>
 
 <style scoped>
-/* 统计项随可用宽度换行，进度条沿用管理端强调色。 */
+/* 限制单任务页面的阅读宽度，把状态、错误原因与统计分成三个层次。 */
+.index-page {
+  max-width: 1040px;
+}
+.index-page .management-hero {
+  min-height: 0;
+  padding: 12px 0 24px;
+  flex-wrap: wrap;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+}
+.index-page .management-hero::before,
+.index-page .management-hero::after {
+  display: none;
+}
+.status-heading,
+.status-label,
+dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.status-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+h2 {
+  font-size: 1.25rem;
+}
+.status-label {
+  padding: 0.35rem 0.75rem;
+  border-radius: 2rem;
+  background: var(--surface-muted);
+  font-size: 0.82rem;
+}
+.status-label::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status-label[data-state='FAILED'] {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.status-label[data-state='SUCCEEDED'] {
+  color: var(--success);
+  background: var(--success-soft);
+}
+.status-label[data-state='RUNNING'] {
+  color: var(--violet);
+  background: var(--violet-soft);
+}
+[role='alert'] {
+  background: var(--surface-muted);
+  border-inline-start: 3px solid var(--danger);
+  padding: 0.8rem 1rem;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
 .index-status {
   display: grid;
   gap: 1rem;
-  margin-top: 1rem;
+  margin-top: 0;
   padding: clamp(1rem, 3vw, 2rem);
 }
 h2,
@@ -139,9 +206,34 @@ dd {
   margin: 0;
 }
 dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 3rem;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+dl > div + div {
+  padding-inline-start: clamp(1rem, 3vw, 2.5rem);
+  border-inline-start: 1px solid var(--line);
+}
+dt svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: var(--violet);
+  stroke-width: 1.6;
+}
+@media (max-width: 640px) {
+  dl {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 1rem;
+  }
+  dl > div:first-child {
+    grid-column: 1 / -1;
+  }
+  dl > div:nth-child(2) {
+    border: 0;
+    padding: 0;
+  }
 }
 dt {
   color: var(--ink-soft);
