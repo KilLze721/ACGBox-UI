@@ -1,6 +1,11 @@
 import { downloadFile, get, post, postFormData } from './http'
 
 export type TransferType = 'ANIME' | 'BOOK'
+export type RelationType = 'PERSON' | 'COMPANY' | 'TAG' | 'SERIES' | 'ALIAS' | 'EXTERNAL_LINK'
+interface TransferOperation {
+  mode?: 'APPEND_RELATIONS' | 'CREATE_WORKS'
+  skippedCount?: number
+}
 export interface TransferIssue {
   sheet: string
   row: number
@@ -8,7 +13,8 @@ export interface TransferIssue {
   rowKey?: string
   message: string
 }
-export interface TransferPreview {
+export interface TransferPreview extends TransferOperation {
+  relationTypes?: RelationType[]
   targetType: TransferType
   workCount: number
   relationCount: number
@@ -28,7 +34,8 @@ export interface TransferPreview {
   importToken?: string
   expiresAt?: string
 }
-export interface TransferBatch {
+export interface TransferBatch extends TransferOperation {
+  addedRelationCount?: number
   importToken: string
   targetType: TransferType
   status: 'READY' | 'PROCESSING' | 'SUCCEEDED' | 'INVALID' | 'EXPIRED' | 'CANCELLED'
@@ -54,12 +61,15 @@ export const exportWorks = (
   )
 export const downloadTemplate = (type: TransferType, signal?: AbortSignal) =>
   downloadFile(`${base(type)}/template?targetType=${type}`, undefined, signal)
-export function previewImport(type: TransferType, file: File, signal: AbortSignal) {
+export function previewImport(type: TransferType, file: File, signal: AbortSignal, relationTypes?: RelationType[]) {
   const body = new FormData()
   body.append('file', file)
   body.append('targetType', type)
+  // 追加使用独立地址，旧服务不支持时不会误入新增作品流程。
+  if (relationTypes && !relationTypes.length) throw new Error('请先选择要追加的关联类别。')
+  relationTypes?.forEach(value => body.append('relationTypes', value))
   return postFormData<TransferPreview>(
-    `${base(type)}/import/preview`,
+    `${base(type)}/import/${relationTypes ? 'relations/preview' : 'preview'}`,
     body,
     signal,
     'Excel 文件不能超过 5 MiB，上传请求不能超过 6 MiB。',

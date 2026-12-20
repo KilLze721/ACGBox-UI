@@ -13,6 +13,7 @@ import {
   getImportBatch,
   previewImport,
   type TransferBatch,
+  type RelationType,
   type TransferPreview,
   type TransferType,
 } from '@/api/dataTransfer'
@@ -54,12 +55,24 @@ const file = ref<File>(),
   createMissingCatalogs = ref(false),
   previewPage = ref(1)
 const pendingCatalogs = computed(() => preview.value?.pendingCatalogs ?? [])
+const relationLabels: Record<RelationType, string> = { PERSON: '人物', COMPANY: '公司', TAG: '标签', SERIES: '系列', ALIAS: '别名', EXTERNAL_LINK: '外部链接' }
+const appendDraft = ref(false)
+const relationTypes = ref<RelationType[]>([])
+// 有批次后只认服务端操作，旧批次按新增作品展示。
+const append = computed(() => batch.value || preview.value
+  ? (batch.value?.mode ?? preview.value?.mode) === 'APPEND_RELATIONS' : appendDraft.value)
+function clearDraftPreview() {
+  preview.value = undefined
+  error.value = ''
+  acknowledgmentError.value = false
+}
 const catalogLabels = { tag: '标签', company: '公司', person: '人物', series: '系列' }
 const clock = ref(Date.now())
 const attempted = ref(false)
 const canRetry = computed(
   () =>
-    attempted.value && uncertain.value && !expired.value && batch.value?.status !== 'PROCESSING',
+    attempted.value && uncertain.value && !expired.value && batch.value?.status !== 'PROCESSING' &&
+    !(append.value && preview.value?.relationCount === 0),
 )
 const label = computed(() => (props.targetType === 'ANIME' ? '动画' : '书籍'))
 const token = computed(() => batch.value?.importToken || preview.value?.importToken)
@@ -72,6 +85,7 @@ const terminal = computed(
 const canCommit = computed(
   () =>
     !!preview.value &&
+    (!append.value || preview.value.relationCount > 0) &&
     !!token.value &&
     !preview.value.errorCount &&
     !expired.value &&
@@ -85,7 +99,7 @@ const visibleRows = computed(
 const storagePrefix = `acgbox-import-${getCurrentUser()?.id}-${props.targetType}`
 const storageKey = `${storagePrefix}${props.instanceKey ? ':' + props.instanceKey : ''}`
 let selectedStorageKey = storageKey
-const recoverable = ref<Array<{ key: string; count: number }>>([])
+const recoverable = ref<Array<{ key: string; count: number; append: boolean }>>([])
 const statusNames: Record<string, string> = {
   READY: '待确认',
   PROCESSING: '处理中',
@@ -138,6 +152,7 @@ function remember() {
       selectedStorageKey,
       JSON.stringify({
         importToken: token.value,
+        mode: append.value ? 'APPEND_RELATIONS' : undefined,
         targetType: props.targetType,
         expiresAt: expiresAt.value,
         status: batch.value?.status ?? 'READY',
@@ -173,7 +188,7 @@ function show(next: 'export' | 'import') {
       if (!key || (key !== storagePrefix && !key.startsWith(storagePrefix + ':'))) continue
       try {
         const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
-        if (saved?.importToken) recoverable.value.push({ key, count: saved.workCount })
+        if (saved?.importToken) recoverable.value.push({ key, count: saved.workCount, append: saved.mode === 'APPEND_RELATIONS' })
       } catch {
         /* 只读取本功能的当前账号批次，不处理其他会话数据。 */
       }
@@ -184,6 +199,8 @@ async function restoreBatch(key: string) {
   selectedStorageKey = key
   const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
   if (!saved) return
+  preview.value = undefined
+  file.value = undefined
   batch.value = saved
   retained.value = saved.retained === true
   attempted.value = !!saved.attempted
@@ -283,11 +300,12 @@ function selectFile(event: Event) {
   }
 }
 async function upload() {
-  if (!file.value || token.value) return
+  if (!file.value || token.value || (appendDraft.value && !relationTypes.value.length)) return
   const selected = file.value
   await run(async (signal) => {
-    const result = await previewImport(props.targetType, selected, signal)
+    const result = await previewImport(props.targetType, selected, signal, appendDraft.value ? relationTypes.value : undefined)
     if (signal.aborted) return
+    if (appendDraft.value !== (result.mode === 'APPEND_RELATIONS')) throw new Error('预览模式与请求不一致，请重新上传。')
     preview.value = result
     retained.value = false
     attempted.value = false
@@ -457,7 +475,7 @@ function text(value: unknown, key: string): string {
           <div>
             <p class="eyebrow">ARCHIVE / DATA TRANSFER</p>
             <h2 id="transferTitle">{{ mode === 'export' ? '导出' : '批量导入' }}{{ label }}</h2>
-            <p>{{ mode === 'export' ? 'Excel 工作簿' : 'Excel · 仅新增，不覆盖现有作品' }}</p>
+            <p>{{ mode === 'export' ? 'Excel 工作簿' : append ? 'Excel · 追加关联' : 'Excel · 仅新增，不覆盖现有作品' }}</p>
           </div>
           <button
             class="ghost-button"
@@ -514,9 +532,20 @@ function text(value: unknown, key: string): string {
                 :disabled="busy"
                 @click="restoreBatch(item.key)"
               >
-                恢复批次 {{ index + 1 }} · {{ item.count }} 部作品
+                恢复批次 {{ index + 1 }} · {{ item.append ? '追加关联' : '新增作品' }} · {{ item.count }} 部作品
               </button>
             </div>
+            <fieldset v-if="!token" class="transfer-choices" :disabled="busy">
+              <legend>导入方式</legend>
+              <label><input v-model="appendDraft" type="radio" :value="false" @change="clearDraftPreview">新增作品</label>
+              <label><input v-model="appendDraft" type="radio" :value="true" @change="clearDraftPreview">追加关联</label>
+            </fieldset>
+            <fieldset v-if="appendDraft && !token" class="transfer-choices" :disabled="busy">
+              <legend>选择要追加的关联类别</legend>
+              <label v-for="(name, key) in relationLabels" :key="key">
+                <input v-model="relationTypes" type="checkbox" :value="key" @change="clearDraftPreview">{{ name }}
+              </label>
+            </fieldset>
             <div class="transfer-template">
               <div>
                 <strong>从标准模板开始</strong>
@@ -526,7 +555,10 @@ function text(value: unknown, key: string): string {
                 下载{{ label }}模板
               </button>
             </div>
-            <p class="transfer-notice">
+            <p v-if="append" class="transfer-notice">
+              仅追加所选类别，重复项自动跳过，保留作品基本资料和评分。支持 V2 导出文件：在明细表末尾填写相同作品编号（如 W125），无需修改 works 摘要。
+            </p>
+            <p v-else class="transfer-notice">
               导出文件再次导入也只会新增，sourceId 不用于更新。跨数据库文件必须人工核对资料
               ID；同名与清洗提醒请逐项检查。
             </p>
@@ -542,7 +574,7 @@ function text(value: unknown, key: string): string {
               <button
                 v-if="file && !token"
                 class="secondary-button"
-                :disabled="busy"
+                :disabled="busy || (appendDraft && !relationTypes.length)"
                 @click="upload"
               >
                 {{ busy ? '正在处理…' : '上传并预览' }}
@@ -556,13 +588,17 @@ function text(value: unknown, key: string): string {
                 <span
                   >作品 <strong>{{ preview.workCount }}</strong></span
                 ><span
-                  >关联 <strong>{{ preview.relationCount }}</strong></span
+                  >{{ append ? '待新增关联' : '关联' }} <strong>{{ preview.relationCount }}</strong></span
                 ><span
                   >错误 <strong>{{ preview.errorCount }}</strong></span
                 ><span
                   >提醒 <strong>{{ preview.warningCount }}</strong></span
                 >
               </div>
+              <p v-if="append" class="transfer-notice">
+                已选：{{ preview.relationTypes?.map(key => relationLabels[key]).join('、') }}。已跳过 {{ preview.skippedCount }} 条。
+                <template v-if="!preview.relationCount && !preview.errorCount">没有待追加的关联，无需提交。</template>
+              </p>
               <p v-if="preview.truncated" class="transfer-error">
                 错误／提醒明细最多展示前 100 条，请修正文件后重新预览。
               </p>
@@ -588,7 +624,10 @@ function text(value: unknown, key: string): string {
                   <strong>{{ row.data.name || '未填写名称' }}</strong
                   ><span>{{ row.rowKey }} · 第 {{ row.row }} 行</span>
                 </summary>
-                <dl>
+                <ul v-if="append && Array.isArray(row.data.changes)">
+                  <li v-for="(change, index) in row.data.changes" :key="index">{{ change }}</li>
+                </ul>
+                <dl v-else>
                   <template v-for="(value, key) in row.data" :key="key"
                     ><dt>{{ fieldLabels[key] || key }}</dt>
                     <dd>{{ text(value, key) }}</dd></template
@@ -629,7 +668,8 @@ function text(value: unknown, key: string): string {
               服务端未返回预览明细。可重新查询批次，或更换文件后重新核对。
             </p>
             <section v-if="successful" class="transfer-success">
-              <h3>已新增 {{ batch?.createdCount }} 部{{ label }}</h3>
+              <h3 v-if="append">已追加 {{ batch?.addedRelationCount }} 条关联，跳过 {{ batch?.skippedCount }} 条</h3>
+              <h3 v-else>已新增 {{ batch?.createdCount }} 部{{ label }}</h3>
               <p>这是服务端返回的实际导入结果。再次提交不会重复创建。</p>
               <ul v-if="batch?.mappings" class="transfer-success-list">
                 <li v-for="(id, rowKey) in batch.mappings" :key="rowKey">
@@ -665,7 +705,7 @@ function text(value: unknown, key: string): string {
               同意创建本批 {{ pendingCatalogs.length }} 项缺失资料
             </label>
             <label
-              v-if="preview && !preview.errorCount && token && !successful && !terminal"
+              v-if="preview && (!append || preview.relationCount > 0) && !preview.errorCount && token && !successful && !terminal"
               class="transfer-ack"
               ><input
                 ref="acknowledgmentInput"
@@ -675,8 +715,7 @@ function text(value: unknown, key: string): string {
                 @change="acknowledgmentError = false"
                 type="checkbox"
                 :disabled="busy || uncertain"
-              />我已核对预览及所有提醒，将新增
-              {{ preview.workCount }} 部作品，不修改已有作品。</label
+              />我已核对预览及所有提醒，{{ append ? `将追加 ${preview.relationCount} 条关联。` : `将新增 ${preview.workCount} 部作品，不修改已有作品。` }}</label
             >
             <p
               v-if="acknowledgmentError && preview && !successful && !terminal"
@@ -684,7 +723,7 @@ function text(value: unknown, key: string): string {
               class="transfer-error"
               role="alert"
             >
-              请先勾选确认框，再确认整批新增。
+              请先勾选确认框，再确认整批{{ append ? '追加' : '新增' }}。
             </p>
           </template>
           <p v-if="error" class="transfer-error" role="alert">{{ error }}</p>
@@ -721,7 +760,7 @@ function text(value: unknown, key: string): string {
               "
               @click="commit(uncertain)"
             >
-              {{ busy ? '正在处理…' : uncertain ? '同批次重试确认' : '确认整批新增' }}</button
+              {{ busy ? '正在处理…' : uncertain ? '同批次重试确认' : append ? '确认追加关联' : '确认整批新增' }}</button
             ><button
               v-if="successful || terminal"
               class="ghost-button"
@@ -782,6 +821,10 @@ function text(value: unknown, key: string): string {
 </template>
 
 <style scoped>
+/* 类别在窄屏自然换行，整行标签可点击。 */
+.transfer-choices { display: flex; flex-wrap: wrap; gap: 8px 18px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; }
+.transfer-choices legend { color: var(--ink-soft); padding-inline: 4px; }
+.transfer-choices label { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; cursor: pointer; }
 .transfer-tools {
   display: flex;
   gap: 8px;
