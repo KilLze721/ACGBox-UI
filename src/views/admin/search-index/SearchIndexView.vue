@@ -10,7 +10,7 @@ import {
 } from 'vue'
 import AdminIcon from '@/components/admin/AdminIcon.vue'
 import { useModalLayer } from '@/utils/useModalLayer'
-import { getRebuildStatus, rebuildSearchIndex, type SearchIndexTask } from '@/api/searchIndex'
+import { getRebuildStatus, getSearchIndexStats, rebuildSearchIndex, type SearchIndexTask } from '@/api/searchIndex'
 import '@/assets/css/adminManagementCards.css'
 
 const labels = { IDLE: '尚未开始', RUNNING: '处理中', SUCCEEDED: '重建成功', FAILED: '重建失败' }
@@ -24,6 +24,24 @@ const canStart = computed(
 let timer: ReturnType<typeof setTimeout> | undefined
 let active = false
 
+const stats = ref<Awaited<ReturnType<typeof getSearchIndexStats>>>()
+const statsRequest = shallowRef<AbortController>()
+// 刷新时清空旧值，重建结束后的新读取优先于尚未返回的统计请求。
+async function refreshStats() {
+  statsRequest.value?.abort()
+  const controller = new AbortController()
+  statsRequest.value = controller
+  stats.value = undefined
+  try {
+    const current = await getSearchIndexStats(controller.signal)
+    if (!controller.signal.aborted) stats.value = current
+  } catch {
+    // 统计不可用时仍可单独查询或启动重建。
+  } finally {
+    if (statsRequest.value === controller) statsRequest.value = undefined
+  }
+}
+
 // 每次读取结束后才安排下一次查询，提交结果不确定时也只允许先查询。
 async function update(start = false) {
   if (!active || request.value) return
@@ -36,6 +54,7 @@ async function update(start = false) {
     if (controller.signal.aborted) return
     if (!result || !Object.keys(labels).includes(result.status))
       throw new Error('服务返回了未知任务状态')
+    if ((start || task.value?.status === 'RUNNING') && ['SUCCEEDED', 'FAILED'].includes(result.status)) void refreshStats()
     task.value = result
     if (result.status === 'RUNNING') timer = setTimeout(() => void update(), 2000)
   } catch (cause) {
@@ -69,10 +88,12 @@ function enter() {
   active = true
   task.value = undefined
   void update()
+  void refreshStats()
 }
 function leave() {
   dismiss()
   active = false
+  statsRequest.value?.abort()
   clearTimeout(timer)
   request.value?.abort()
   request.value = undefined
@@ -100,9 +121,22 @@ onBeforeUnmount(leave)
         <AdminIcon name="refresh" />{{ submitting ? '正在提交…' : '重建搜索索引' }}
       </button>
     </header>
+    <section class="card index-status current-stats">
+      <div class="status-heading">
+        <h2>当前作品数量</h2>
+        <button class="secondary-button" type="button" :disabled="!!statsRequest" @click="refreshStats">
+          <AdminIcon name="refresh" />刷新数量
+        </button>
+      </div>
+      <dl aria-live="polite">
+        <div><dt>当前索引作品数</dt><dd>{{ stats?.indexedCount ?? (statsRequest ? '读取中…' : '暂不可用') }}</dd></div>
+        <div><dt>当前公开作品数</dt><dd>{{ stats?.publicCount ?? (statsRequest ? '读取中…' : '暂不可用') }}</dd></div>
+      </dl>
+      <small>作品变更后，索引数量会在增量同步完成后更新。</small>
+    </section>
     <section class="card index-status">
       <div class="status-heading">
-        <h2>重建进度</h2>
+        <h2>{{ task?.status === 'RUNNING' ? '本次重建进度' : task?.taskId ? '上次重建结果' : '重建进度' }}</h2>
         <span v-if="task" class="status-label" :data-state="task.status" role="status">
           {{ error ? '上次读取：' : '' }}{{ labels[task.status] }}
         </span>
@@ -127,7 +161,7 @@ onBeforeUnmount(leave)
         />
         <dl>
           <div>
-            <dt><AdminIcon name="search-full" />已处理 / 公开作品总数</dt>
+            <dt><AdminIcon name="search-full" />已处理 / 任务总数</dt>
             <dd>{{ task.processed }} / {{ task.total }}</dd>
           </div>
           <div>
@@ -168,6 +202,12 @@ onBeforeUnmount(leave)
 </template>
 
 <style scoped>
+/* 当前数量独立分栏，小屏仍保留两个可对照的数值。 */
+.current-stats { margin-bottom: 1rem; }
+.current-stats dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.current-stats dl > div { grid-column: auto; }
+.current-stats small { color: var(--ink-soft); }
+.current-stats button svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.6; }
 /* 居中的确认卡片采用工作台主题色，窄屏保留屏幕边距和可滚动内容。 */
 .index-confirm-layer {
   position: fixed;

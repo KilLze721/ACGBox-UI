@@ -20,6 +20,11 @@ function snapshot(status: string, stage: string, total = 0) {
 function response(data: unknown) {
   return new Response(JSON.stringify({ code: 200, data }))
 }
+// 任务轮询与实时统计分别响应，避免两类请求共享顺序队列。
+function stubRequests(taskFetch: (url: string, init: RequestInit) => unknown, statsFetch = vi.fn(async () => response({ indexedCount: 0, publicCount: 0 }))) {
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+    url.endsWith('/stats') ? statsFetch() : taskFetch(url, init))
+}
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -54,7 +59,7 @@ it('确认启动后等待切换，计数达到总数仍轮询，成功后停止'
     .mockResolvedValueOnce(response(snapshot('RUNNING', '统计作品')))
     .mockResolvedValueOnce(response(snapshot('RUNNING', '正在切换', 3)))
     .mockResolvedValueOnce(response(snapshot('SUCCEEDED', '切换完成', 4)))
-  vi.stubGlobal('fetch', fetch)
+  stubRequests(fetch)
   const page = mount(SearchIndexView, { global: { stubs: { teleport: true } } })
   await flushPromises()
   const button = page.get('button')
@@ -91,7 +96,7 @@ it('重新进入恢复运行进度，查询或发起中断后手动核对，失�
     .mockResolvedValueOnce(response(snapshot('FAILED', '任务结束')))
     .mockRejectedValueOnce(new Error('连接中断'))
     .mockResolvedValueOnce(response(snapshot('RUNNING', '导入中')))
-  vi.stubGlobal('fetch', fetch)
+  stubRequests(fetch)
   const first = mount(SearchIndexView)
   await flushPromises()
   first.unmount()
@@ -113,5 +118,24 @@ it('重新进入恢复运行进度，查询或发起中断后手动核对，失�
   await flushPromises()
   expect(page.text()).toContain('处理中')
   expect(fetch.mock.calls.filter(([, init]) => init.method === 'POST')).toHaveLength(1)
+  page.unmount()
+})
+
+it('刷新后显示删除同步后的当前数量，保留历史重建统计', async () => {
+  const counts = vi.fn().mockResolvedValueOnce(response({ indexedCount: 1, publicCount: 1 }))
+    .mockResolvedValueOnce(response({ indexedCount: 0, publicCount: 0 }))
+    .mockResolvedValueOnce(response({ indexedCount: null, publicCount: 0 }))
+    .mockRejectedValueOnce(new Error('无法连接'))
+  stubRequests(vi.fn(async () => response(snapshot('SUCCEEDED', '完成', 1))), counts)
+  const page = mount(SearchIndexView)
+  await flushPromises()
+  const area = page.get('.current-stats')
+  expect(area.findAll('dd').map(item => item.text())).toEqual(['1', '1'])
+  for (const expected of [['0', '0'], ['暂不可用', '0'], ['暂不可用', '暂不可用']]) {
+    await area.get('button').trigger('click')
+    await flushPromises()
+    expect(area.findAll('dd').map(item => item.text())).toEqual(expected)
+    expect(page.text()).toContain('1 / 1')
+  }
   page.unmount()
 })
