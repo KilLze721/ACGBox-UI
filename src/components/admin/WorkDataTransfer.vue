@@ -93,9 +93,16 @@ const canCommit = computed(
     !successful.value &&
     !uncertain.value,
 )
-const visibleRows = computed(
-  () => preview.value?.rows.slice((previewPage.value - 1) * 10, previewPage.value * 10) ?? [],
-)
+// 先按作品筛出变化再分页，展示范围不参与批次确认。
+const showAllRows = ref(false)
+const changedRows = computed(() => preview.value?.rows.filter(row =>
+  Array.isArray(row.data.changes) && row.data.changes.length > 0) ?? [])
+const displayRows = computed(() => append.value && !showAllRows.value ? changedRows.value : preview.value?.rows ?? [])
+const visibleRows = computed(() => displayRows.value.slice((previewPage.value - 1) * 10, previewPage.value * 10))
+function setRowScope(all: boolean) {
+  showAllRows.value = all
+  previewPage.value = 1
+}
 const storagePrefix = `acgbox-import-${getCurrentUser()?.id}-${props.targetType}`
 const storageKey = `${storagePrefix}${props.instanceKey ? ':' + props.instanceKey : ''}`
 let selectedStorageKey = storageKey
@@ -251,7 +258,7 @@ function acceptBatch(value: TransferBatch) {
   batch.value = value
   if (value.status === 'READY' && value.preview && !preview.value) {
     preview.value = value.preview
-    previewPage.value = 1
+    setRowScope(false)
     acknowledged.value = false
     acknowledgmentError.value = false
   }
@@ -307,6 +314,7 @@ async function upload() {
     if (signal.aborted) return
     if (appendDraft.value !== (result.mode === 'APPEND_RELATIONS')) throw new Error('预览模式与请求不一致，请重新上传。')
     preview.value = result
+    setRowScope(false)
     retained.value = false
     attempted.value = false
     batch.value = undefined
@@ -584,7 +592,13 @@ function text(value: unknown, key: string): string {
               </button>
             </div>
             <template v-if="preview">
-              <div class="transfer-counts">
+              <div v-if="append" class="transfer-counts">
+                <span>涉及作品 <strong>{{ preview.workCount }} 部</strong></span>
+                <span>有变化作品 <strong>{{ changedRows.length }} 部</strong></span>
+                <span>待新增关联 <strong>{{ preview.relationCount }} 条</strong></span>
+                <span>已跳过 <strong>{{ preview.skippedCount }} 条</strong></span>
+              </div>
+              <div v-else class="transfer-counts">
                 <span
                   >作品 <strong>{{ preview.workCount }}</strong></span
                 ><span
@@ -596,7 +610,7 @@ function text(value: unknown, key: string): string {
                 >
               </div>
               <p v-if="append" class="transfer-notice">
-                已选：{{ preview.relationTypes?.map(key => relationLabels[key]).join('、') }}。已跳过 {{ preview.skippedCount }} 条。
+                已选：{{ preview.relationTypes?.map(key => relationLabels[key]).join('、') }}。错误 {{ preview.errorCount }} 项，提醒 {{ preview.warningCount }} 项。
                 <template v-if="!preview.relationCount && !preview.errorCount">没有待追加的关联，无需提交。</template>
               </p>
               <p v-if="preview.truncated" class="transfer-error">
@@ -619,14 +633,18 @@ function text(value: unknown, key: string): string {
                   </li>
                 </ul>
               </section>
-              <details v-for="row in visibleRows" :key="row.rowKey" class="transfer-row">
+              <button v-if="append && preview.rows.length" type="button" class="secondary-button" @click="setRowScope(!showAllRows)">
+                {{ showAllRows ? '只看变化' : '显示全部' }}
+              </button>
+              <details v-for="row in visibleRows" :key="row.rowKey" class="transfer-row" :open="append">
                 <summary>
                   <strong>{{ row.data.name || '未填写名称' }}</strong
                   ><span>{{ row.rowKey }} · 第 {{ row.row }} 行</span>
                 </summary>
-                <ul v-if="append && Array.isArray(row.data.changes)">
+                <ul v-if="append && Array.isArray(row.data.changes) && row.data.changes.length">
                   <li v-for="(change, index) in row.data.changes" :key="index">{{ change }}</li>
                 </ul>
+                <p v-else-if="append">无新增</p>
                 <dl v-else>
                   <template v-for="(value, key) in row.data" :key="key"
                     ><dt>{{ fieldLabels[key] || key }}</dt>
@@ -634,13 +652,13 @@ function text(value: unknown, key: string): string {
                   >
                 </dl>
               </details>
-              <div v-if="preview.rows.length" class="transfer-pages">
+              <div v-if="displayRows.length" class="transfer-pages">
                 <button class="ghost-button" :disabled="previewPage === 1" @click="previewPage--">
                   上一页</button
-                ><span>{{ previewPage }} / {{ Math.ceil(preview.rows.length / 10) }}</span
+                ><span>{{ previewPage }} / {{ Math.ceil(displayRows.length / 10) }}</span
                 ><button
                   class="ghost-button"
-                  :disabled="previewPage * 10 >= preview.rows.length"
+                  :disabled="previewPage * 10 >= displayRows.length"
                   @click="previewPage++"
                 >
                   下一页
@@ -1019,6 +1037,7 @@ input[type='radio'] {
   color: var(--ink-soft);
 }
 .transfer-row {
+  overflow-wrap: anywhere;
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 10px;

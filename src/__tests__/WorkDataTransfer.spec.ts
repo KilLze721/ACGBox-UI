@@ -3,8 +3,7 @@ import { expect, it, vi } from 'vitest'
 import WorkDataTransfer from '@/components/admin/WorkDataTransfer.vue'
 
 // 用虚构预览复现 V2 明细表追加一条职责以及全重复的用户流程。
-it.each(['ANIME', 'BOOK'] as const)('%s 只追加勾选的人物关系', async (targetType) => {
-  const count = targetType === 'ANIME' ? 1 : 0
+it.each([['ANIME', 1], ['BOOK', 2], ['BOOK', 0]] as const)('%s 预览 %i 条新增人物关系', async (targetType, count) => {
   const batch = {
     targetType,
     importToken: 'test',
@@ -23,13 +22,11 @@ it.each(['ANIME', 'BOOK'] as const)('%s 只追加勾选的人物关系', async (
         relationCount: count,
         errorCount: 0,
         warningCount: 0,
-        rows: [
-          {
-            row: 125,
-            rowKey: 'W125',
-            data: { name: '测试作品', changes: ['测试人物 · 系列构成'] },
-          },
-        ],
+        rows: Array.from({ length: 348 }, (_, i) => ({
+          row: i + 2, rowKey: 'W' + String(i + 1).padStart(3, '0'),
+          data: { name: i === 124 ? '葬送的芙莉莲' : '测试作品',
+            changes: i === 124 ? ['人物：测试人物（系列构成）', '人物：另一人物（监督）'].slice(0, count) : [] },
+        })),
         errors: [],
         warnings: [],
       }
@@ -57,13 +54,25 @@ it.each(['ANIME', 'BOOK'] as const)('%s 只追加勾选的人物关系', async (
     await flushPromises()
     expect(page.text()).toContain('已跳过 357 条')
     if (count) {
-      expect(page.text()).toContain('测试人物 · 系列构成')
+      expect(page.findAll('.transfer-counts strong').map(node => node.text())).toEqual(['348 部', '1 部', count + ' 条', '357 条'])
+      const changed = page.get('details.transfer-row[open]')
+      expect(changed.text()).toContain('葬送的芙莉莲')
+      expect(changed.text()).toContain('W125')
+      expect(changed.text()).toContain('人物：测试人物（系列构成）')
       await page.get('.transfer-ack input').setValue(true)
+      await button('显示全部').trigger('click')
+      expect(page.text()).toContain('1 / 35')
+      expect(page.get('.transfer-row').text()).toContain('无新增')
+      await button('下一页').trigger('click')
+      await button('只看变化').trigger('click')
+      expect(page.text()).toContain('1 / 1')
+      expect(page.get('.transfer-row').text()).toContain('W125')
       await button('确认追加关联').trigger('click')
       await flushPromises()
-      expect(page.text()).toContain('已追加 1 条关联')
+      expect(page.text()).toContain(`已追加 ${count} 条关联`)
       expect(page.emitted('completed')).toHaveLength(1)
     } else {
+      expect(page.find('.transfer-pages').exists()).toBe(false)
       expect(page.text()).toContain('没有待追加的关联')
       expect(button('确认追加关联').element.disabled).toBe(true)
     }
